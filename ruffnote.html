@@ -144,7 +144,10 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
       <div class="hdr-title">RuffNote</div>
       <div class="hdr-sub">LCD PAD CAPTURE</div>
     </div>
-    <div id="galCount" class="tag-chip">0 notes</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="btnOpenSettings" class="tag-chip" style="cursor:pointer">SETTINGS</button>
+      <div id="galCount" class="tag-chip">0 notes</div>
+    </div>
   </div>
   <div class="gallery-scroll">
     <div id="galGrid" class="gallery-grid"></div>
@@ -213,6 +216,40 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
       <button class="btn btn-s" id="btnDiscard">DISCARD</button>
       <button class="btn btn-p" id="btnSave">SAVE NOTE</button>
     </div>
+  </div>
+</div>
+
+
+<!-- ══════════ SETTINGS ══════════ -->
+<div id="vSettings" class="view">
+  <div class="hdr">
+    <button class="back-btn" id="btnSettingsBack">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>BACK
+    </button>
+    <div class="hdr-title" style="font-size:18px">SETTINGS</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="gallery-scroll" style="padding:18px">
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:11px;letter-spacing:1px;color:var(--text)">Cropping Mode</div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:11px"><input type="radio" name="cropMode" value="auto" checked> Auto crop after each photo</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:11px"><input type="radio" name="cropMode" value="manual"> Manual crop after each photo</label>
+      <div style="font-size:9px;color:var(--muted);line-height:1.6">Auto mode uses dark-region + edge detection tuned for Portronics Ruffpad 16 Lite boundaries and perspective correction.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MANUAL CROP ══════════ -->
+<div id="vManualCrop" class="view">
+  <div class="hdr">
+    <button class="back-btn" id="btnManualBack">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>RETAKE
+    </button>
+    <div class="hdr-title" style="font-size:18px">MANUAL CROP</div>
+    <button class="tag-chip" id="btnApplyManual" style="cursor:pointer">APPLY</button>
+  </div>
+  <div class="prev-img-wrap">
+    <canvas id="manualCanvas" style="max-width:100%;max-height:100%;border-radius:var(--r);"></canvas>
   </div>
 </div>
 
@@ -743,6 +780,10 @@ const App = (() => {
   // ─── State ──────────────────────────────────────────────
   let stream = null, detTick = null, frontCam = false;
   let pendingDataUrl = null, openNoteId = null;
+  let cropMode = localStorage.getItem('ruffnote_crop_mode') || 'auto';
+  let manualCropRect = null;
+  let manualDragging = false;
+  let dragOffset = {x:0,y:0};
   let boardSeen = false;
 
   // ─── View routing ────────────────────────────────────────
@@ -865,7 +906,7 @@ const App = (() => {
     c.getContext('2d').drawImage(video,0,0);
     pendingDataUrl = c.toDataURL('image/jpeg', 0.95);
     stopCamera();
-    processFrame();
+    processAfterCapture();
   }
 
   // ─── Processing ──────────────────────────────────────────
@@ -873,6 +914,65 @@ const App = (() => {
     const m = {detect:'sDetect',warp:'sWarp',enhance:'sEnhance',final:'sFinal'};
     const el = document.getElementById(m[id]);
     if (el) el.className='proc-step '+(state==='done'?'done':state==='run'?'run':'');
+  }
+
+  function processAfterCapture() {
+    if (cropMode === 'manual') {
+      openManualCrop();
+      return;
+    }
+    processFrame();
+  }
+
+  function openManualCrop() {
+    const canvas = document.getElementById('manualCanvas');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      manualCropRect = {x: img.naturalWidth*0.08, y: img.naturalHeight*0.08, w: img.naturalWidth*0.84, h: img.naturalHeight*0.84};
+      const draw = () => {
+        ctx.drawImage(img,0,0);
+        ctx.strokeStyle = '#00e5cc';
+        ctx.lineWidth = Math.max(2, canvas.width/350);
+        ctx.setLineDash([12,8]);
+        ctx.strokeRect(manualCropRect.x, manualCropRect.y, manualCropRect.w, manualCropRect.h);
+        ctx.setLineDash([]);
+      };
+      canvas.onpointerdown = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const sx = canvas.width / r.width, sy = canvas.height / r.height;
+        const x = (e.clientX-r.left)*sx, y=(e.clientY-r.top)*sy;
+        if (x>=manualCropRect.x && x<=manualCropRect.x+manualCropRect.w && y>=manualCropRect.y && y<=manualCropRect.y+manualCropRect.h) {
+          manualDragging = true; dragOffset={x:x-manualCropRect.x,y:y-manualCropRect.y};
+        }
+      };
+      canvas.onpointermove = (e) => {
+        if (!manualDragging) return;
+        const r = canvas.getBoundingClientRect();
+        const sx = canvas.width / r.width, sy = canvas.height / r.height;
+        const x = (e.clientX-r.left)*sx, y=(e.clientY-r.top)*sy;
+        manualCropRect.x = Math.max(0, Math.min(canvas.width-manualCropRect.w, x-dragOffset.x));
+        manualCropRect.y = Math.max(0, Math.min(canvas.height-manualCropRect.h, y-dragOffset.y));
+        draw();
+      };
+      canvas.onpointerup = () => manualDragging = false;
+      draw();
+      goTo('vManualCrop');
+    };
+    img.src = pendingDataUrl;
+  }
+
+  function applyManualCrop() {
+    const canvas = document.getElementById('manualCanvas');
+    if (!manualCropRect) return;
+    const out = document.createElement('canvas');
+    out.width = Math.round(manualCropRect.w);
+    out.height = Math.round(manualCropRect.h);
+    out.getContext('2d').drawImage(canvas, manualCropRect.x, manualCropRect.y, manualCropRect.w, manualCropRect.h, 0,0,out.width,out.height);
+    pendingDataUrl = out.toDataURL('image/jpeg',0.95);
+    processFrame();
   }
 
   async function processFrame() {
@@ -959,6 +1059,15 @@ const App = (() => {
 
     // Capture nav btn
     document.getElementById('navCapture').addEventListener('click', startCamera);
+
+    document.getElementById('btnOpenSettings').addEventListener('click', () => goTo('vSettings'));
+    document.getElementById('btnSettingsBack').addEventListener('click', () => goTo('vGallery'));
+    document.querySelectorAll('input[name="cropMode"]').forEach(r => {
+      r.checked = r.value === cropMode;
+      r.addEventListener('change', () => { cropMode = r.value; localStorage.setItem('ruffnote_crop_mode', cropMode); toast(`Cropping: ${cropMode.toUpperCase()}`); });
+    });
+    document.getElementById('btnManualBack').addEventListener('click', () => startCamera());
+    document.getElementById('btnApplyManual').addEventListener('click', applyManualCrop);
 
     // Preview
     document.getElementById('btnSave').addEventListener('click', saveNote);
