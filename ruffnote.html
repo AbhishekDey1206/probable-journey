@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#040407">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>RuffNote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#040407;
+  --surface:#0c0c18;
+  --surface2:#141428;
+  --border:rgba(0,229,204,0.14);
+  --border2:rgba(0,229,204,0.06);
+  --accent:#00e5cc;
+  --accent-glow:rgba(0,229,204,0.25);
+  --accent-dim:rgba(0,229,204,0.18);
+  --accent2:#79ffb4;
+  --text:#dde0f2;
+  --muted:#555578;
+  --danger:#ff3355;
+  --warn:#ffe040;
+  --r:12px;
+  --nav-h:72px;
+  --font:'Space Mono',monospace;
+  --display:'Bebas Neue',sans-serif;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{font-family:var(--font);color:var(--text);display:flex;flex-direction:column;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
+
+/* ── VIEWS ─────────────────────────────────────── */
+.view{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .22s ease}
+.view.active{opacity:1;pointer-events:all}
+
+/* ── HEADER ─────────────────────────────────────── */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:clamp(12px,3vw,18px) 20px 10px;border-bottom:1px solid var(--border);background:rgba(4,4,7,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);flex-shrink:0;z-index:10}
+.hdr-title{font-family:var(--display);font-size:26px;letter-spacing:4px;color:var(--accent);line-height:1}
+.hdr-sub{font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:2px}
+.back-btn{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:1.5px;color:var(--accent);cursor:pointer;border:none;background:none;font-family:var(--font);padding:4px}
+.tag-chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:20px;font-size:9px;letter-spacing:1px;border:1px solid var(--border);color:var(--muted);background:var(--surface)}
+
+/* ── BOTTOM NAV ─────────────────────────────────── */
+.bnav{position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);display:flex;align-items:center;background:rgba(4,4,7,.96);border-top:1px solid var(--border);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:200;padding-bottom:env(safe-area-inset-bottom,0)}
+.bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:8px;border:none;background:none;color:var(--muted);font-family:var(--font);font-size:8px;letter-spacing:1.5px;transition:color .2s}
+.bnav-btn.on{color:var(--accent)}
+.bnav-btn.on svg{filter:drop-shadow(0 0 4px var(--accent))}
+.bnav-capture{width:54px;height:54px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 18px var(--accent-glow),0 0 40px rgba(0,229,204,.08);border:none;flex-shrink:0;margin:0 4px;transition:transform .15s,box-shadow .15s}
+.bnav-capture:active{transform:scale(.91);box-shadow:0 0 8px var(--accent-glow)}
+
+/* ── GALLERY ─────────────────────────────────────── */
+#vGallery{padding-bottom:var(--nav-h)}
+.gallery-scroll{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+.gallery-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.note-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);overflow:hidden;cursor:pointer;transition:transform .14s,border-color .14s;position:relative}
+.note-card:active{transform:scale(.96)}
+.note-card:hover{border-color:var(--border)}
+.note-card-img{width:100%;aspect-ratio:9/14;object-fit:cover;display:block;background:#000}
+.note-card-info{padding:7px 10px 8px;border-top:1px solid var(--border2)}
+.note-card-date{font-size:8px;color:var(--muted);letter-spacing:.8px}
+.note-card-label{font-size:10px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:40px;color:var(--muted);text-align:center}
+.empty-ico{width:72px;height:72px;opacity:.35}
+.empty-state h3{font-family:var(--display);font-size:22px;letter-spacing:3px;color:var(--accent);opacity:.5}
+.empty-state p{font-size:10px;line-height:1.9;letter-spacing:.5px}
+
+/* ── CAMERA ─────────────────────────────────────── */
+#vCamera{background:#000}
+.cam-wrap{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#camVideo{width:100%;height:100%;object-fit:cover}
+#camOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam-hint{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:var(--accent);font-size:9px;letter-spacing:2px;padding:5px 14px;border-radius:20px;border:1px solid var(--accent-dim);white-space:nowrap;pointer-events:none}
+.det-status{position:absolute;top:52px;left:50%;transform:translateX(-50%);font-size:9px;letter-spacing:2px;padding:4px 12px;border-radius:20px;white-space:nowrap;transition:all .3s;pointer-events:none}
+.det-status.found{background:rgba(0,229,204,.12);color:var(--accent);border:1px solid var(--accent-dim)}
+.det-status.seek{background:rgba(255,224,64,.08);color:var(--warn);border:1px solid rgba(255,224,64,.25)}
+.cam-ctrls{position:absolute;bottom:0;left:0;right:0;padding:20px 24px 28px;display:flex;align-items:center;justify-content:space-around;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.shutter{width:68px;height:68px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.35);cursor:pointer;transition:transform .1s;box-shadow:0 0 0 3px var(--accent),0 0 22px rgba(0,229,204,.35)}
+.shutter:active{transform:scale(.88)}
+.cam-side{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;transition:all .2s}
+.cam-side:active{background:rgba(255,255,255,.2)}
+.scanline{position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent 5%,var(--accent) 50%,transparent 95%);animation:scan 3.5s linear infinite;pointer-events:none;opacity:.4}
+@keyframes scan{from{top:-1px}to{top:100%}}
+
+/* ── PROCESSING ─────────────────────────────────── */
+#vProcessing{align-items:center;justify-content:center;gap:24px;background:var(--bg);padding:20px}
+.proc-frame{width:min(75vw,300px);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);box-shadow:0 0 30px var(--accent-glow)}
+#procCanvas{width:100%;display:block;background:#000}
+.proc-steps{width:min(75vw,300px);display:flex;flex-direction:column;gap:2px}
+.proc-step{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:10px;letter-spacing:1.5px;color:var(--muted);transition:color .3s}
+.proc-step.done{color:var(--accent)}
+.proc-step.run{color:var(--text)}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s}
+.proc-step.done .step-dot{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.proc-step.run .step-dot{background:var(--warn);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+
+/* ── PREVIEW ─────────────────────────────────────── */
+#vPreview{background:var(--bg);padding-bottom:var(--nav-h)}
+.prev-img-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden}
+#prevImg{max-width:100%;max-height:100%;border-radius:var(--r);box-shadow:0 4px 40px rgba(0,229,204,.12);display:block}
+.prev-ctrls{padding:14px 18px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--border)}
+.lbl-input{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:var(--font);font-size:11px;width:100%;outline:none;transition:border-color .2s;letter-spacing:.5px}
+.lbl-input:focus{border-color:var(--accent)}
+.lbl-input::placeholder{color:var(--muted)}
+.prev-btns{display:flex;gap:10px}
+.btn{flex:1;padding:11px;border-radius:8px;border:none;cursor:pointer;font-family:var(--font);font-size:10px;letter-spacing:2px;text-transform:uppercase;transition:all .18s}
+.btn-p{background:var(--accent);color:#000;font-weight:700}
+.btn-p:active{opacity:.82}
+.btn-s{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-s:active{background:var(--surface2)}
+
+/* ── NOTE DETAIL ─────────────────────────────────── */
+#vNote{background:var(--bg);padding-bottom:var(--nav-h)}
+.note-img-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden}
+#noteImg{max-width:100%;max-height:100%;border-radius:var(--r);display:block}
+.note-footer{padding:14px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.note-meta{font-size:9px;color:var(--muted);line-height:1.9;letter-spacing:.8px}
+.del-btn{width:40px;height:40px;border-radius:8px;background:rgba(255,51,85,.08);border:1px solid rgba(255,51,85,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--danger);transition:all .2s;flex-shrink:0}
+.del-btn:active{background:rgba(255,51,85,.18)}
+.share-btn{width:40px;height:40px;border-radius:8px;background:rgba(0,229,204,.06);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--accent);transition:all .2s;flex-shrink:0}
+.share-btn:active{background:var(--accent-dim)}
+
+/* ── TOAST ─────────────────────────────────────── */
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-90px);background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:10px;letter-spacing:1px;padding:9px 18px;border-radius:8px;z-index:999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ── SCROLLBAR ─────────────────────────────────── */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ══════════ GALLERY ══════════ -->
+<div id="vGallery" class="view active">
+  <div class="hdr">
+    <div>
+      <div class="hdr-title">RuffNote</div>
+      <div class="hdr-sub">LCD PAD CAPTURE</div>
+    </div>
+    <div id="galCount" class="tag-chip">0 notes</div>
+  </div>
+  <div class="gallery-scroll">
+    <div id="galGrid" class="gallery-grid"></div>
+    <div id="emptyState" class="empty-state">
+      <svg class="empty-ico" viewBox="0 0 72 72" fill="none">
+        <rect x="12" y="8" width="48" height="56" rx="5" stroke="#00e5cc" stroke-width="2"/>
+        <path d="M22 26 Q36 21 50 26" stroke="#00e5cc" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <path d="M22 38 Q30 33 38 38 Q44 33 50 38" stroke="#79ffb4" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <path d="M22 50 Q28 45 34 50" stroke="#00e5cc" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        <circle cx="36" cy="5" r="3" fill="#00e5cc" opacity=".5"/>
+      </svg>
+      <h3>No Notes Yet</h3>
+      <p>Point your camera at the<br>RuffPad and tap capture</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ CAMERA ══════════ -->
+<div id="vCamera" class="view">
+  <div class="cam-wrap">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <canvas id="camOverlay"></canvas>
+    <div class="scanline"></div>
+    <div class="cam-hint">ALIGN RUFFPAD IN FRAME</div>
+    <div id="detStatus" class="det-status seek">○ SCANNING…</div>
+    <div class="cam-ctrls">
+      <button class="cam-side" id="btnCancelCam" aria-label="Cancel">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <button class="shutter" id="btnShutter" aria-label="Capture"></button>
+      <button class="cam-side" id="btnFlipCam" aria-label="Flip camera">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PROCESSING ══════════ -->
+<div id="vProcessing" class="view">
+  <div class="proc-frame">
+    <canvas id="procCanvas"></canvas>
+  </div>
+  <div class="proc-steps">
+    <div class="proc-step" id="sDetect"><div class="step-dot"></div>BOARD DETECTION</div>
+    <div class="proc-step" id="sWarp"><div class="step-dot"></div>PERSPECTIVE CORRECTION</div>
+    <div class="proc-step" id="sEnhance"><div class="step-dot"></div>IMAGE ENHANCEMENT</div>
+    <div class="proc-step" id="sFinal"><div class="step-dot"></div>FINALIZING</div>
+  </div>
+</div>
+
+<!-- ══════════ PREVIEW ══════════ -->
+<div id="vPreview" class="view">
+  <div class="hdr">
+    <button class="back-btn" id="btnRetake">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>RETAKE
+    </button>
+    <div class="hdr-title" style="font-size:18px">PREVIEW</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="prev-img-wrap">
+    <img id="prevImg" alt="Processed note">
+  </div>
+  <div class="prev-ctrls">
+    <input id="noteLabelInput" type="text" class="lbl-input" placeholder="Add a label (optional)…" maxlength="60" autocomplete="off">
+    <div class="prev-btns">
+      <button class="btn btn-s" id="btnDiscard">DISCARD</button>
+      <button class="btn btn-p" id="btnSave">SAVE NOTE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ NOTE DETAIL ══════════ -->
+<div id="vNote" class="view">
+  <div class="hdr">
+    <button class="back-btn" id="btnBackGal">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>BACK
+    </button>
+    <div id="noteDetailTitle" class="hdr-title" style="font-size:16px;letter-spacing:2px">NOTE</div>
+    <div style="width:60px"></div>
+  </div>
+  <div class="note-img-wrap">
+    <img id="noteImg" alt="Note">
+  </div>
+  <div class="note-footer">
+    <div id="noteMeta" class="note-meta"></div>
+    <div style="display:flex;gap:8px">
+      <button class="share-btn" id="btnDownload" aria-label="Download">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      </button>
+      <button class="del-btn" id="btnDelete" aria-label="Delete">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ BOTTOM NAV ══════════ -->
+<nav class="bnav" id="mainNav">
+  <button class="bnav-btn on" data-view="vGallery" id="navGallery">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    GALLERY
+  </button>
+  <button class="bnav-capture" id="navCapture" aria-label="Capture">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M20.94 11A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06z"/></svg>
+  </button>
+  <button class="bnav-btn" data-view="vNote" id="navNote" style="display:none">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    NOTE
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ================================================================
+//  IMAGE PROCESSOR — Calibrated for Portronics RuffPad 16 Lite
+//  Board calibration from image analysis:
+//   - LCD background: very dark navy-black (brightness < 55)
+//   - Writing: bright colored lines (cyan/teal/yellow-green/blue)
+//   - Portrait aspect ratio: width/height ≈ 0.55–0.72
+//   - Board occupies ≥15% of captured frame
+// ================================================================
+const IP = (() => {
+  // ─── Calibration ────────────────────────────────────────
+  const C = {
+    aspect:    { min: 0.50, max: 0.76 },   // w/h portrait
+    minArea:   0.12,                          // fraction of image
+    darkBg:    55,                            // max brightness for LCD bg
+    darkMult:  0.60,                          // adaptive multiplier
+    darkFloor: 18,                            // absolute min threshold
+    morphR:    3,                             // morphology radius (detection canvas)
+    satBoost:  1.50,                          // saturation multiplier
+    vBoost:    1.08,                          // value (brightness) multiplier
+    blackClip: 42,                            // pixels below this V → pure black
+    maxDetW:   480,                           // detection canvas width
+    maxProcW:  1600,                          // max processing width
+  };
+
+  // ─── Math utils ─────────────────────────────────────────
+  const clamp  = (v,lo,hi) => v < lo ? lo : v > hi ? hi : v;
+  const hypot2 = (ax,ay,bx,by) => Math.hypot(bx-ax, by-ay);
+
+  // ─── Gaussian kernel ────────────────────────────────────
+  function makeGauss(sigma) {
+    const r = Math.max(1, Math.ceil(sigma*3));
+    const k = []; let s = 0;
+    for (let i = -r; i <= r; i++) { const v = Math.exp(-(i*i)/(2*sigma*sigma)); k.push(v); s += v; }
+    return k.map(v => v/s);
+  }
+
+  // ─── Separable Gaussian blur on Float32 gray ────────────
+  function gaussBlur(gray, W, H, sigma) {
+    const kern = makeGauss(sigma), r = kern.length>>1;
+    const tmp = new Float32Array(W*H), out = new Float32Array(W*H);
+    // Horizontal
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += gray[y*W + clamp(x+k,0,W-1)] * kern[k+r];
+      tmp[y*W+x] = s;
+    }
+    // Vertical
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += tmp[clamp(y+k,0,H-1)*W+x] * kern[k+r];
+      out[y*W+x] = s;
+    }
+    return out;
+  }
+
+  // ─── RGBA pixels → Float32 grayscale ────────────────────
+  function toGray(d, W, H) {
+    const g = new Float32Array(W*H);
+    for (let i = 0; i < W*H; i++) g[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2];
+    return g;
+  }
+
+  // ─── Sobel magnitude ────────────────────────────────────
+  function sobel(gray, W, H) {
+    const mag = new Float32Array(W*H);
+    for (let y = 1; y < H-1; y++) for (let x = 1; x < W-1; x++) {
+      const gx = -gray[(y-1)*W+(x-1)] - 2*gray[y*W+(x-1)] - gray[(y+1)*W+(x-1)]
+                 +gray[(y-1)*W+(x+1)] + 2*gray[y*W+(x+1)] + gray[(y+1)*W+(x+1)];
+      const gy = -gray[(y-1)*W+(x-1)] - 2*gray[(y-1)*W+x] - gray[(y-1)*W+(x+1)]
+                 +gray[(y+1)*W+(x-1)] + 2*gray[(y+1)*W+x] + gray[(y+1)*W+(x+1)];
+      mag[y*W+x] = Math.sqrt(gx*gx + gy*gy);
+    }
+    return mag;
+  }
+
+  // ─── Separable morphological dilation ───────────────────
+  function dilate(bin, W, H, r) {
+    const tmp = new Uint8Array(W*H), out = new Uint8Array(W*H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let f = 0;
+      for (let k = -r; k <= r && !f; k++) { const nx = x+k; if (nx>=0&&nx<W&&bin[y*W+nx]) f=1; }
+      tmp[y*W+x] = f;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let f = 0;
+      for (let k = -r; k <= r && !f; k++) { const ny = y+k; if (ny>=0&&ny<H&&tmp[ny*W+x]) f=1; }
+      out[y*W+x] = f;
+    }
+    return out;
+  }
+
+  // ─── Separable morphological erosion ────────────────────
+  function erode(bin, W, H, r) {
+    const tmp = new Uint8Array(W*H), out = new Uint8Array(W*H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let all = 1;
+      for (let k = -r; k <= r && all; k++) { const nx = x+k; if (nx<0||nx>=W||!bin[y*W+nx]) all=0; }
+      tmp[y*W+x] = all;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let all = 1;
+      for (let k = -r; k <= r && all; k++) { const ny = y+k; if (ny<0||ny>=H||!tmp[ny*W+x]) all=0; }
+      out[y*W+x] = all;
+    }
+    return out;
+  }
+
+  // ─── Largest connected blob (BFS) ───────────────────────
+  function largestBlob(bin, W, H) {
+    const lbl = new Int32Array(W*H);
+    let nxt = 1;
+    let maxSz = 0, maxL = 0;
+    const szMap = new Map();
+
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const idx = y*W+x;
+      if (!bin[idx] || lbl[idx]) continue;
+      const queue = [idx]; lbl[idx] = nxt; let head = 0, sz = 0;
+      while (head < queue.length) {
+        const c = queue[head++]; sz++;
+        const cx = c%W, cy = (c/W)|0;
+        const neighbors = [cx>0?c-1:-1, cx<W-1?c+1:-1, cy>0?c-W:-1, cy<H-1?c+W:-1];
+        for (const ni of neighbors) {
+          if (ni >= 0 && bin[ni] && !lbl[ni]) { lbl[ni] = nxt; queue.push(ni); }
+        }
+      }
+      szMap.set(nxt, sz);
+      if (sz > maxSz) { maxSz = sz; maxL = nxt; }
+      nxt++;
+    }
+
+    if (!maxL) return null;
+    const pts = [];
+    for (let i = 0; i < lbl.length; i++) if (lbl[i] === maxL) pts.push([i%W, (i/W)|0]);
+    return pts;
+  }
+
+  // ─── Convex hull (Andrew's monotone chain) ──────────────
+  function hull(pts) {
+    if (pts.length < 3) return pts;
+    const sorted = [...pts].sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+    const cross = (o,a,b) => (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    const lo = [], hi = [];
+    for (const p of sorted) {
+      while (lo.length >= 2 && cross(lo[lo.length-2], lo[lo.length-1], p) <= 0) lo.pop();
+      lo.push(p);
+    }
+    for (let i = sorted.length-1; i >= 0; i--) {
+      const p = sorted[i];
+      while (hi.length >= 2 && cross(hi[hi.length-2], hi[hi.length-1], p) <= 0) hi.pop();
+      hi.push(p);
+    }
+    hi.pop(); lo.pop();
+    return lo.concat(hi);
+  }
+
+  // ─── Find 4 quad corners from point set ─────────────────
+  //  sum trick: TL=min(x+y), BR=max(x+y), TR=max(x-y), BL=min(x-y)
+  function quadCorners(pts) {
+    let tl=pts[0],tr=pts[0],br=pts[0],bl=pts[0];
+    for (const [x,y] of pts) {
+      if (x+y < tl[0]+tl[1]) tl=[x,y];
+      if (x+y > br[0]+br[1]) br=[x,y];
+      if (x-y > tr[0]-tr[1]) tr=[x,y];
+      if (x-y < bl[0]-bl[1]) bl=[x,y];
+    }
+    return [tl, tr, br, bl];
+  }
+
+  // ─── Validate quadrilateral ──────────────────────────────
+  function validQuad(corners, W, H) {
+    const [tl,tr,br,bl] = corners;
+    const w1 = hypot2(tl[0],tl[1],tr[0],tr[1]);
+    const w2 = hypot2(bl[0],bl[1],br[0],br[1]);
+    const h1 = hypot2(tl[0],tl[1],bl[0],bl[1]);
+    const h2 = hypot2(tr[0],tr[1],br[0],br[1]);
+    const aw = (w1+w2)/2, ah = (h1+h2)/2;
+    if (!aw || !ah) return false;
+    const asp = aw/ah;
+    const area = aw*ah / (W*H);
+    // Allow both portrait and landscape orientation
+    return area >= C.minArea && (
+      (asp >= C.aspect.min && asp <= C.aspect.max) ||
+      (asp >= 1/C.aspect.max && asp <= 1/C.aspect.min)
+    );
+  }
+
+  // ─── Adaptive dark threshold ─────────────────────────────
+  function adaptThresh(d, n) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += .299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+    const mean = sum/n;
+    return Math.max(C.darkFloor, Math.min(C.darkBg, mean * C.darkMult));
+  }
+
+  // ─── Dark-region board detection ────────────────────────
+  function detectDark(d, W, H) {
+    const thr = adaptThresh(d, W*H);
+    const bin = new Uint8Array(W*H);
+    for (let i = 0; i < W*H; i++) {
+      bin[i] = (.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]) < thr ? 1 : 0;
+    }
+    // Morphological close to fill writing pixels
+    const r = Math.max(2, Math.ceil(Math.min(W,H)/60));
+    const closed = erode(dilate(bin, W, H, r), W, H, r);
+    const pts = largestBlob(closed, W, H);
+    if (!pts || pts.length < W*H*C.minArea) return null;
+    const c = quadCorners(pts);
+    return validQuad(c, W, H) ? c : null;
+  }
+
+  // ─── Edge-based board detection (fallback) ──────────────
+  function detectEdge(d, W, H) {
+    const blurred = gaussBlur(toGray(d, W, H), W, H, 1.5);
+    const mag = sobel(blurred, W, H);
+    let mx = 0; for (const v of mag) if (v > mx) mx = v;
+    const thr = mx * 0.12;
+    const bin = new Uint8Array(W*H);
+    for (let i = 0; i < W*H; i++) bin[i] = mag[i] > thr ? 1 : 0;
+    const pts = [];
+    for (let i = 0; i < W*H; i++) if (bin[i]) pts.push([i%W,(i/W)|0]);
+    if (pts.length < 50) return null;
+    const sample = pts.filter((_,i) => i%5===0);
+    const h = hull(sample);
+    const c = quadCorners(h);
+    return validQuad(c, W, H) ? c : null;
+  }
+
+  // ─── Unified detection (dark → edge → null) ─────────────
+  function detectBoard(canvas) {
+    const ctx = canvas.getContext('2d');
+    const {width:W, height:H} = canvas;
+    const d = ctx.getImageData(0,0,W,H).data;
+    return detectDark(d,W,H) || detectEdge(d,W,H);
+  }
+
+  // ─── Compute 3×3 homography from 4 point pairs ──────────
+  //  Solves 8×8 linear system via Gaussian elimination
+  function homography(srcPts, dstPts) {
+    const A = []; const b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x,y] = srcPts[i], [X,Y] = dstPts[i];
+      A.push([x,y,1,0,0,0,-X*x,-X*y]); b.push(X);
+      A.push([0,0,0,x,y,1,-Y*x,-Y*y]); b.push(Y);
+    }
+    const n = 8;
+    const M = A.map((row,i) => [...row, b[i]]);
+    for (let col = 0; col < n; col++) {
+      let pr = col, pv = Math.abs(M[col][col]);
+      for (let r = col+1; r < n; r++) if (Math.abs(M[r][col]) > pv) { pv=Math.abs(M[r][col]); pr=r; }
+      [M[col], M[pr]] = [M[pr], M[col]];
+      if (Math.abs(M[col][col]) < 1e-12) continue;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const f = M[r][col]/M[col][col];
+        for (let c = col; c <= n; c++) M[r][c] -= f*M[col][c];
+      }
+    }
+    const h = M.map((row,i) => row[n]/row[i]);
+    return [[h[0],h[1],h[2]], [h[3],h[4],h[5]], [h[6],h[7],1.0]];
+  }
+
+  // ─── Perspective warp ────────────────────────────────────
+  function warp(srcCanvas, corners) {
+    const [tl,tr,br,bl] = corners;
+    const ow = Math.round(Math.max(hypot2(tl[0],tl[1],tr[0],tr[1]), hypot2(bl[0],bl[1],br[0],br[1])));
+    const oh = Math.round(Math.max(hypot2(tl[0],tl[1],bl[0],bl[1]), hypot2(tr[0],tr[1],br[0],br[1])));
+
+    // Ensure portrait orientation
+    const finalW = ow < oh ? ow : oh;
+    const finalH = ow < oh ? oh : ow;
+
+    const src = ow < oh ? corners : [tl,tr,br,bl]; // already portrait
+    const dst = [[0,0],[finalW-1,0],[finalW-1,finalH-1],[0,finalH-1]];
+
+    // Inverse homography: dst → src
+    const H = homography(dst, src);
+    const [[h0,h1,h2],[h3,h4,h5],[h6,h7,h8]] = H;
+
+    const sCtx = srcCanvas.getContext('2d');
+    const sData = sCtx.getImageData(0,0,srcCanvas.width,srcCanvas.height).data;
+    const sW = srcCanvas.width, sH = srcCanvas.height;
+
+    const out = document.createElement('canvas');
+    out.width = finalW; out.height = finalH;
+    const oCtx = out.getContext('2d');
+    const oImg = oCtx.createImageData(finalW, finalH);
+    const od = oImg.data;
+
+    for (let oy = 0; oy < finalH; oy++) for (let ox = 0; ox < finalW; ox++) {
+      const w_ = h6*ox + h7*oy + h8;
+      const sx = (h0*ox + h1*oy + h2) / w_;
+      const sy = (h3*ox + h4*oy + h5) / w_;
+      const x0 = sx|0, y0 = sy|0, x1 = x0+1, y1 = y0+1;
+      const oi = (oy*finalW+ox)*4;
+      if (x0<0||y0<0||x1>=sW||y1>=sH) { od[oi+3]=255; continue; }
+      const dx = sx-x0, dy = sy-y0;
+      const i00=(y0*sW+x0)*4, i10=(y0*sW+x1)*4, i01=(y1*sW+x0)*4, i11=(y1*sW+x1)*4;
+      for (let c=0;c<3;c++) {
+        od[oi+c] = .5 + sData[i00+c]*(1-dx)*(1-dy) + sData[i10+c]*dx*(1-dy)
+                       + sData[i01+c]*(1-dx)*dy     + sData[i11+c]*dx*dy;
+      }
+      od[oi+3] = 255;
+    }
+    oCtx.putImageData(oImg, 0, 0);
+    return out;
+  }
+
+  // ─── HSV ↔ RGB ───────────────────────────────────────────
+  function toHsv(r,g,b) {
+    r/=255;g/=255;b/=255;
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+    let h=0;
+    if (d) {
+      if (mx===r) h=((g-b)/d+6)%6;
+      else if (mx===g) h=(b-r)/d+2;
+      else h=(r-g)/d+4;
+      h/=6;
+    }
+    return [h, mx?d/mx:0, mx];
+  }
+  function toRgb(h,s,v) {
+    const i=~~(h*6), f=h*6-i, p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s);
+    let r,g,b;
+    switch(i%6) {
+      case 0:r=v;g=t;b=p;break; case 1:r=q;g=v;b=p;break;
+      case 2:r=p;g=v;b=t;break; case 3:r=p;g=q;b=v;break;
+      case 4:r=t;g=p;b=v;break; case 5:r=v;g=p;b=q;break;
+      default:r=g=b=0;
+    }
+    return [(r*255+.5)|0, (g*255+.5)|0, (b*255+.5)|0];
+  }
+
+  // ─── Enhance: clean background + boost writing colors ───
+  function enhance(canvas) {
+    const ctx = canvas.getContext('2d');
+    const img = ctx.getImageData(0,0,canvas.width,canvas.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i+=4) {
+      const [h,s,v] = toHsv(d[i],d[i+1],d[i+2]);
+      if (v*255 < C.blackClip) { d[i]=d[i+1]=d[i+2]=0; continue; }
+      const ns = Math.min(1, s*C.satBoost);
+      const nv = Math.min(1, v*C.vBoost);
+      const [r,g,b] = toRgb(h,ns,nv);
+      d[i]=r; d[i+1]=g; d[i+2]=b;
+    }
+    ctx.putImageData(img,0,0);
+    return canvas;
+  }
+
+  // ─── Resize canvas to max dimension ─────────────────────
+  function resize(imgEl, maxW) {
+    const scale = maxW / imgEl.naturalWidth;
+    const W = maxW, H = Math.round(imgEl.naturalHeight * scale);
+    const c = document.createElement('canvas');
+    c.width=W; c.height=H;
+    c.getContext('2d').drawImage(imgEl,0,0,W,H);
+    return c;
+  }
+
+  // ─── Main pipeline ───────────────────────────────────────
+  function process(dataUrl, onStep) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        try {
+          // Cap to max processing width
+          const procScale = Math.min(1, C.maxProcW / img.naturalWidth);
+          const procW = Math.round(img.naturalWidth * procScale);
+          const procH = Math.round(img.naturalHeight * procScale);
+          const procCanvas = document.createElement('canvas');
+          procCanvas.width=procW; procCanvas.height=procH;
+          procCanvas.getContext('2d').drawImage(img,0,0,procW,procH);
+
+          onStep('detect','run');
+
+          // Detection on smaller canvas for speed
+          const detW = Math.min(C.maxDetW, procW);
+          const detScale = detW/procW;
+          const detH = Math.round(procH*detScale);
+          const detCanvas = document.createElement('canvas');
+          detCanvas.width=detW; detCanvas.height=detH;
+          detCanvas.getContext('2d').drawImage(procCanvas,0,0,detW,detH);
+
+          const corners = detectBoard(detCanvas);
+          onStep('detect','done');
+          onStep('warp','run');
+
+          let result;
+          if (corners) {
+            // Scale corners back to proc resolution
+            const inv = 1/detScale;
+            const scaledCorners = corners.map(([x,y]) => [x*inv, y*inv]);
+            result = warp(procCanvas, scaledCorners);
+          } else {
+            // Fallback: crop small margin and use full image
+            const pad = Math.round(Math.min(procW,procH)*0.02);
+            const fc = document.createElement('canvas');
+            fc.width=procW-2*pad; fc.height=procH-2*pad;
+            fc.getContext('2d').drawImage(procCanvas,-pad,-pad,procW,procH);
+            result = fc;
+          }
+
+          onStep('warp','done');
+          onStep('enhance','run');
+          enhance(result);
+          onStep('enhance','done');
+          onStep('final','run');
+
+          const dataOut = result.toDataURL('image/jpeg', 0.90);
+          onStep('final','done');
+          resolve({ dataUrl: dataOut, detected: !!corners, w: result.width, h: result.height });
+        } catch(e) { reject(e); }
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  // ─── Live detection overlay for camera view ─────────────
+  function detectLive(video, overlayCanvas) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return false;
+    const ow = overlayCanvas.width, oh = overlayCanvas.height;
+    const oc = overlayCanvas.getContext('2d');
+    oc.clearRect(0,0,ow,oh);
+
+    const SW = 320, SH = Math.round(vh*320/vw);
+    const tmp = document.createElement('canvas');
+    tmp.width=SW; tmp.height=SH;
+    tmp.getContext('2d').drawImage(video,0,0,SW,SH);
+
+    const corners = detectBoard(tmp);
+    if (!corners) return false;
+
+    const sx=ow/SW, sy=oh/SH;
+    oc.save();
+    oc.strokeStyle='#00e5cc';
+    oc.lineWidth=2.5;
+    oc.shadowColor='#00e5cc';
+    oc.shadowBlur=10;
+    oc.setLineDash([10,5]);
+    oc.beginPath();
+    oc.moveTo(corners[0][0]*sx, corners[0][1]*sy);
+    for (let i=1;i<4;i++) oc.lineTo(corners[i][0]*sx, corners[i][1]*sy);
+    oc.closePath();
+    oc.stroke();
+    oc.setLineDash([]);
+    oc.fillStyle='#00e5cc';
+    oc.shadowBlur=6;
+    for (const [x,y] of corners) {
+      oc.beginPath(); oc.arc(x*sx, y*sy, 5, 0, Math.PI*2); oc.fill();
+    }
+    oc.restore();
+    return true;
+  }
+
+  return { process, detectLive };
+})();
+
+// ================================================================
+//  STORAGE — localStorage, notes keyed by ID
+// ================================================================
+const Store = (() => {
+  const KEY = 'ruffnote_v2';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)||'[]'); } catch { return []; } };
+  const save = (n) => localStorage.setItem(KEY, JSON.stringify(n));
+  const add = (dataUrl, label) => {
+    const n = load();
+    const note = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,5), dataUrl, label:label||'', ts: Date.now() };
+    n.unshift(note); save(n); return note;
+  };
+  const del = (id) => { const n = load().filter(x=>x.id!==id); save(n); };
+  const all = () => load();
+  return { add, del, all };
+})();
+
+// ================================================================
+//  APP
+// ================================================================
+const App = (() => {
+  // ─── State ──────────────────────────────────────────────
+  let stream = null, detTick = null, frontCam = false;
+  let pendingDataUrl = null, openNoteId = null;
+  let boardSeen = false;
+
+  // ─── View routing ────────────────────────────────────────
+  const views = {};
+  function goTo(id) {
+    Object.values(views).forEach(v => v.classList.remove('active'));
+    views[id].classList.add('active');
+    // Nav highlight
+    document.querySelectorAll('.bnav-btn[data-view]').forEach(b => {
+      b.classList.toggle('on', b.dataset.view===id);
+    });
+  }
+
+  // ─── Toast ───────────────────────────────────────────────
+  let toastTimer;
+  function toast(msg, dur=2400) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+  }
+
+  // ─── Date format ─────────────────────────────────────────
+  function fmt(ts) {
+    const d = new Date(ts);
+    return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})
+      +' · '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+  }
+
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  // ─── Gallery ─────────────────────────────────────────────
+  function renderGallery() {
+    const notes = Store.all();
+    const grid = document.getElementById('galGrid');
+    const empty = document.getElementById('emptyState');
+    document.getElementById('galCount').textContent = `${notes.length} note${notes.length!==1?'s':''}`;
+    if (!notes.length) { grid.innerHTML=''; empty.style.display='flex'; return; }
+    empty.style.display = 'none';
+    grid.innerHTML = notes.map(n=>`
+      <div class="note-card" data-id="${n.id}">
+        <img class="note-card-img" src="${n.dataUrl}" alt="${esc(n.label||'Note')}" loading="lazy">
+        <div class="note-card-info">
+          <div class="note-card-date">${fmt(n.ts)}</div>
+          ${n.label?`<div class="note-card-label">${esc(n.label)}</div>`:''}
+        </div>
+      </div>`).join('');
+    grid.querySelectorAll('.note-card').forEach(c => c.addEventListener('click', () => openNote(c.dataset.id)));
+  }
+
+  // ─── Open note detail ────────────────────────────────────
+  function openNote(id) {
+    const n = Store.all().find(x=>x.id===id);
+    if (!n) return;
+    openNoteId = id;
+    document.getElementById('noteImg').src = n.dataUrl;
+    document.getElementById('noteDetailTitle').textContent = n.label||'NOTE';
+    document.getElementById('noteMeta').innerHTML = fmt(n.ts)+'<br>'+id;
+    goTo('vNote');
+    document.getElementById('navNote').style.display='flex';
+  }
+
+  // ─── Camera ──────────────────────────────────────────────
+  async function startCamera() {
+    stopCamera();
+    boardSeen = false;
+    goTo('vCamera');
+    const video = document.getElementById('camVideo');
+    const overlay = document.getElementById('camOverlay');
+    const status = document.getElementById('detStatus');
+    status.textContent='○ SCANNING…'; status.className='det-status seek';
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video:{ facingMode:frontCam?'user':'environment', width:{ideal:1920}, height:{ideal:1080} }
+      });
+      video.srcObject = stream;
+      await video.play();
+
+      video.addEventListener('loadedmetadata', () => {
+        overlay.width = video.clientWidth || video.offsetWidth;
+        overlay.height = video.clientHeight || video.offsetHeight;
+      }, {once:true});
+
+      detTick = setInterval(() => {
+        if (!video.videoWidth) return;
+        overlay.width = video.clientWidth || video.offsetWidth;
+        overlay.height = video.clientHeight || video.offsetHeight;
+        const found = IP.detectLive(video, overlay);
+        boardSeen = found;
+        if (found) {
+          status.textContent='▣ BOARD DETECTED';
+          status.className='det-status found';
+        } else {
+          status.textContent='○ SCANNING…';
+          status.className='det-status seek';
+        }
+      }, 700);
+    } catch(e) {
+      console.error(e);
+      toast('Camera access denied — check browser permissions');
+      goTo('vGallery');
+    }
+  }
+
+  function stopCamera() {
+    clearInterval(detTick); detTick=null;
+    if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    const v = document.getElementById('camVideo');
+    v.srcObject=null;
+  }
+
+  // ─── Capture ─────────────────────────────────────────────
+  function captureFrame() {
+    const video = document.getElementById('camVideo');
+    if (!video.videoWidth) { toast('Camera not ready yet'); return; }
+    const c = document.createElement('canvas');
+    c.width=video.videoWidth; c.height=video.videoHeight;
+    c.getContext('2d').drawImage(video,0,0);
+    pendingDataUrl = c.toDataURL('image/jpeg', 0.95);
+    stopCamera();
+    processFrame();
+  }
+
+  // ─── Processing ──────────────────────────────────────────
+  function setStep(id, state) {
+    const m = {detect:'sDetect',warp:'sWarp',enhance:'sEnhance',final:'sFinal'};
+    const el = document.getElementById(m[id]);
+    if (el) el.className='proc-step '+(state==='done'?'done':state==='run'?'run':'');
+  }
+
+  async function processFrame() {
+    goTo('vProcessing');
+    ['detect','warp','enhance','final'].forEach(s => setStep(s,''));
+
+    // Show thumbnail on processing canvas
+    const pc = document.getElementById('procCanvas');
+    const pctx = pc.getContext('2d');
+    const ti = new Image();
+    ti.onload = () => { pc.width=ti.naturalWidth; pc.height=ti.naturalHeight; pctx.drawImage(ti,0,0); };
+    ti.src = pendingDataUrl;
+
+    await sleep(150);
+
+    try {
+      const result = await IP.process(pendingDataUrl, (step, state) => {
+        setStep(step, state);
+        if (step==='warp' && state==='done') {
+          // Brief visual pause so user sees progress
+        }
+      });
+
+      await sleep(250);
+
+      document.getElementById('prevImg').src = result.dataUrl;
+      document.getElementById('noteLabelInput').value = '';
+      pendingDataUrl = result.dataUrl;
+      goTo('vPreview');
+
+      if (!result.detected) toast('Board not detected — showing full image');
+    } catch(e) {
+      console.error(e);
+      toast('Processing error — saving original');
+      document.getElementById('prevImg').src = pendingDataUrl;
+      document.getElementById('noteLabelInput').value = '';
+      goTo('vPreview');
+    }
+  }
+
+  // ─── Save note ───────────────────────────────────────────
+  function saveNote() {
+    const lbl = document.getElementById('noteLabelInput').value.trim();
+    Store.add(pendingDataUrl, lbl);
+    pendingDataUrl = null;
+    renderGallery();
+    goTo('vGallery');
+    toast('Note saved ✓');
+  }
+
+  // ─── Delete note ─────────────────────────────────────────
+  function deleteNote() {
+    if (!openNoteId) return;
+    if (!confirm('Delete this note?')) return;
+    Store.del(openNoteId);
+    openNoteId = null;
+    document.getElementById('navNote').style.display='none';
+    renderGallery();
+    goTo('vGallery');
+    toast('Deleted');
+  }
+
+  // ─── Download note ───────────────────────────────────────
+  function downloadNote() {
+    const n = Store.all().find(x=>x.id===openNoteId);
+    if (!n) return;
+    const a = document.createElement('a');
+    a.href = n.dataUrl;
+    a.download = `ruffnote_${n.id}.jpg`;
+    a.click();
+  }
+
+  const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+  // ─── Init ────────────────────────────────────────────────
+  function init() {
+    document.querySelectorAll('.view').forEach(v => views[v.id]=v);
+    renderGallery();
+
+    // Camera
+    document.getElementById('btnShutter').addEventListener('click', captureFrame);
+    document.getElementById('btnCancelCam').addEventListener('click', () => { stopCamera(); goTo('vGallery'); renderGallery(); });
+    document.getElementById('btnFlipCam').addEventListener('click', () => { frontCam=!frontCam; startCamera(); });
+
+    // Capture nav btn
+    document.getElementById('navCapture').addEventListener('click', startCamera);
+
+    // Preview
+    document.getElementById('btnSave').addEventListener('click', saveNote);
+    document.getElementById('btnRetake').addEventListener('click', () => { pendingDataUrl=null; startCamera(); });
+    document.getElementById('btnDiscard').addEventListener('click', () => { pendingDataUrl=null; renderGallery(); goTo('vGallery'); });
+
+    // Note detail
+    document.getElementById('btnBackGal').addEventListener('click', () => goTo('vGallery'));
+    document.getElementById('btnDelete').addEventListener('click', deleteNote);
+    document.getElementById('btnDownload').addEventListener('click', downloadNote);
+
+    // Nav buttons with data-view
+    document.querySelectorAll('.bnav-btn[data-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.view;
+        if (v==='vNote' && !openNoteId) return;
+        stopCamera();
+        goTo(v);
+        if (v==='vGallery') renderGallery();
+      });
+    });
+
+    // Keyboard shortcut for desktop testing
+    document.addEventListener('keydown', e => {
+      if (e.key==='c'||e.key==='C') startCamera();
+      if (e.key==='Escape') { stopCamera(); goTo('vGallery'); renderGallery(); }
+    });
+  }
+
+  return { init };
+})();
+
+document.addEventListener('DOMContentLoaded', App.init);
+</script>
+</body>
+</html>
