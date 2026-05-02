@@ -10,6 +10,7 @@
 <title>RuffNote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -64,6 +65,14 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 .note-card-info{padding:7px 10px 8px;border-top:1px solid var(--border2)}
 .note-card-date{font-size:8px;color:var(--muted);letter-spacing:.8px}
 .note-card-label{font-size:10px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+
+/* Card Processing Overlay */
+.note-card.processing::after{content:'';position:absolute;inset:0;background:rgba(4,4,7,0.7);z-index:5}
+.note-card-proc{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:6;color:var(--accent)}
+.note-card.processing .note-card-proc{display:flex}
+.spinner{width:24px;height:24px;border:2px solid var(--accent-dim);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:40px;color:var(--muted);text-align:center}
 .empty-ico{width:72px;height:72px;opacity:.35}
 .empty-state h3{font-family:var(--display);font-size:22px;letter-spacing:3px;color:var(--accent);opacity:.5}
@@ -88,7 +97,8 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 
 /* ── PROCESSING ─────────────────────────────────── */
 #vProcessing{align-items:center;justify-content:center;gap:24px;background:var(--bg);padding:20px}
-.proc-frame{width:min(75vw,300px);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);box-shadow:0 0 30px var(--accent-glow)}
+.proc-box{background:var(--surface); padding: 30px; border-radius: var(--r); border: 1px solid var(--border); box-shadow: 0 0 50px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center;}
+.proc-frame{width:min(60vw,240px);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);box-shadow:0 0 30px var(--accent-glow)}
 #procCanvas{width:100%;display:block;background:#000}
 .proc-steps{width:min(75vw,300px);display:flex;flex-direction:column;gap:2px}
 .proc-step{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:10px;letter-spacing:1.5px;color:var(--muted);transition:color .3s}
@@ -142,9 +152,9 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
   <div class="hdr">
     <div>
       <div class="hdr-title">RuffNote</div>
-      <div class="hdr-sub">LCD PAD CAPTURE</div>
+      <div class="hdr-sub">CURRENT SESSION</div>
     </div>
-    <div id="galCount" class="tag-chip">0 notes</div>
+    <div id="galCount" class="tag-chip">0 photos</div>
   </div>
   <div class="gallery-scroll">
     <div id="galGrid" class="gallery-grid"></div>
@@ -156,7 +166,7 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
         <path d="M22 50 Q28 45 34 50" stroke="#00e5cc" stroke-width="1.5" stroke-linecap="round" fill="none"/>
         <circle cx="36" cy="5" r="3" fill="#00e5cc" opacity=".5"/>
       </svg>
-      <h3>No Notes Yet</h3>
+      <h3>No Photos Yet</h3>
       <p>Point your camera at the<br>RuffPad and tap capture</p>
     </div>
   </div>
@@ -184,14 +194,18 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 
 <!-- ══════════ PROCESSING ══════════ -->
 <div id="vProcessing" class="view">
-  <div class="proc-frame">
-    <canvas id="procCanvas"></canvas>
-  </div>
-  <div class="proc-steps">
-    <div class="proc-step" id="sDetect"><div class="step-dot"></div>BOARD DETECTION</div>
-    <div class="proc-step" id="sWarp"><div class="step-dot"></div>PERSPECTIVE CORRECTION</div>
-    <div class="proc-step" id="sEnhance"><div class="step-dot"></div>IMAGE ENHANCEMENT</div>
-    <div class="proc-step" id="sFinal"><div class="step-dot"></div>FINALIZING</div>
+  <div class="proc-box">
+    <div class="hdr-title" style="color: var(--accent); font-size: 22px;">Advanced Processing...</div>
+    <div class="proc-frame">
+      <canvas id="procCanvas"></canvas>
+    </div>
+    <div class="proc-steps">
+      <div class="proc-step" id="sDetect"><div class="step-dot"></div>ANALYZING SCENE</div>
+      <div class="proc-step" id="sWarp"><div class="step-dot"></div>OPTIMIZING PERSPECTIVE</div>
+      <div class="proc-step" id="sEnhance"><div class="step-dot"></div>REFINING DETAILS</div>
+      <div class="proc-step" id="sFinal"><div class="step-dot"></div>GENERATING BEST RESULT</div>
+    </div>
+    <div style="font-size: 10px; color: var(--muted); letter-spacing: 1px;">ROBUST ALGORITHM ACTIVE</div>
   </div>
 </div>
 
@@ -209,11 +223,28 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
   </div>
   <div class="prev-ctrls">
     <input id="noteLabelInput" type="text" class="lbl-input" placeholder="Add a label (optional)…" maxlength="60" autocomplete="off">
+    <button class="btn btn-s" id="btnManualCrop" style="width: 100%; margin-bottom: 4px; border-color: var(--accent-dim); color: var(--accent);">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+      MANUAL CROP
+    </button>
     <div class="prev-btns">
       <button class="btn btn-s" id="btnDiscard">DISCARD</button>
-      <button class="btn btn-p" id="btnSave">SAVE NOTE</button>
+      <button class="btn btn-p" id="btnSave">ADD TO SESSION</button>
     </div>
   </div>
+</div>
+
+<!-- ══════════ MANUAL CROP ══════════ -->
+<div id="vManualCrop" class="view">
+  <div class="hdr">
+    <button class="back-btn" id="btnCancelCrop">CANCEL</button>
+    <div class="hdr-title" style="font-size:18px">ADJUST CROP</div>
+    <button class="back-btn" id="btnApplyCrop" style="color:var(--accent2)">DONE ✓</button>
+  </div>
+  <div id="cropContainer" style="flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#000;">
+    <canvas id="cropCanvas" style="max-width:100%; max-height:100%; touch-action:none;"></canvas>
+  </div>
+  <div style="padding:10px; text-align:center; font-size:9px; color:var(--muted); letter-spacing:1px; background:rgba(0,0,0,0.5);">DRAG CORNERS TO ALIGN WITH THE BOARD</div>
 </div>
 
 <!-- ══════════ NOTE DETAIL ══════════ -->
@@ -243,22 +274,30 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 
 <!-- ══════════ BOTTOM NAV ══════════ -->
 <nav class="bnav" id="mainNav">
-  <button class="bnav-btn on" data-view="vGallery" id="navGallery">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-    GALLERY
+  <button class="bnav-btn" id="navRegen">
+    <span style="font-size: 20px;">✨</span>
+    REGEN
   </button>
   <button class="bnav-capture" id="navCapture" aria-label="Capture">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M20.94 11A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06z"/></svg>
   </button>
-  <button class="bnav-btn" data-view="vNote" id="navNote" style="display:none">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-    NOTE
+  <button class="bnav-btn" id="navSavePdf">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    SAVE
   </button>
 </nav>
 
 <div class="toast" id="toast"></div>
 
 <script>
+// ================================================================
+//  CONFIG
+// ================================================================
+const CONFIG = {
+  GEMINI_API_KEY: "AIzaSyCpEO6ssq_8-6tVOQiQN0KcGJoV0dRU2K8",
+  GEMINI_MODEL: "gemini-1.5-flash"
+};
+
 // ================================================================
 //  IMAGE PROCESSOR — Calibrated for Portronics RuffPad 16 Lite
 //  Board calibration from image analysis:
@@ -716,7 +755,7 @@ const IP = (() => {
     return true;
   }
 
-  return { process, detectLive };
+  return { process, detectLive, warp, enhance };
 })();
 
 // ================================================================
@@ -729,11 +768,20 @@ const Store = (() => {
   const add = (dataUrl, label) => {
     const n = load();
     const note = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,5), dataUrl, label:label||'', ts: Date.now() };
-    n.unshift(note); save(n); return note;
+    n.push(note); save(n); return note;
   };
   const del = (id) => { const n = load().filter(x=>x.id!==id); save(n); };
   const all = () => load();
-  return { add, del, all };
+  const clear = () => localStorage.removeItem(KEY);
+  const update = (id, newDataUrl) => {
+    const n = load();
+    const idx = n.findIndex(x => x.id === id);
+    if (idx !== -1) {
+      n[idx].dataUrl = newDataUrl;
+      save(n);
+    }
+  };
+  return { add, del, all, clear, update };
 })();
 
 // ================================================================
@@ -742,18 +790,28 @@ const Store = (() => {
 const App = (() => {
   // ─── State ──────────────────────────────────────────────
   let stream = null, detTick = null, frontCam = false;
-  let pendingDataUrl = null, openNoteId = null;
+  let pendingDataUrl = null, originalDataUrl = null, openNoteId = null;
   let boardSeen = false;
+
+  // Manual Crop State
+  let cropPoints = [];
+  let activePoint = -1;
+  let cropImg = new Image();
 
   // ─── View routing ────────────────────────────────────────
   const views = {};
   function goTo(id) {
     Object.values(views).forEach(v => v.classList.remove('active'));
-    views[id].classList.add('active');
-    // Nav highlight
-    document.querySelectorAll('.bnav-btn[data-view]').forEach(b => {
-      b.classList.toggle('on', b.dataset.view===id);
-    });
+    if (views[id]) {
+      views[id].classList.add('active');
+    }
+    // Hide/show bottom nav based on view
+    const mainNav = document.getElementById('mainNav');
+    if (id === 'vCamera' || id === 'vProcessing' || id === 'vPreview' || id === 'vManualCrop') {
+      mainNav.style.display = 'none';
+    } else {
+      mainNav.style.display = 'flex';
+    }
   }
 
   // ─── Toast ───────────────────────────────────────────────
@@ -776,22 +834,26 @@ const App = (() => {
   const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
   // ─── Gallery ─────────────────────────────────────────────
-  function renderGallery() {
+  function renderGallery(processingId = null) {
     const notes = Store.all();
     const grid = document.getElementById('galGrid');
     const empty = document.getElementById('emptyState');
-    document.getElementById('galCount').textContent = `${notes.length} note${notes.length!==1?'s':''}`;
+    document.getElementById('galCount').textContent = `${notes.length} photo${notes.length!==1?'s':''}`;
     if (!notes.length) { grid.innerHTML=''; empty.style.display='flex'; return; }
     empty.style.display = 'none';
     grid.innerHTML = notes.map(n=>`
-      <div class="note-card" data-id="${n.id}">
-        <img class="note-card-img" src="${n.dataUrl}" alt="${esc(n.label||'Note')}" loading="lazy">
+      <div class="note-card ${processingId === n.id ? 'processing' : ''}" data-id="${n.id}">
+        <img class="note-card-img" src="${n.dataUrl}" alt="${esc(n.label||'Photo')}" loading="lazy">
+        <div class="note-card-proc">
+           <div class="spinner"></div>
+           <div style="font-size:8px; letter-spacing:1px">AI REGEN...</div>
+        </div>
         <div class="note-card-info">
           <div class="note-card-date">${fmt(n.ts)}</div>
           ${n.label?`<div class="note-card-label">${esc(n.label)}</div>`:''}
         </div>
       </div>`).join('');
-    grid.querySelectorAll('.note-card').forEach(c => c.addEventListener('click', () => openNote(c.dataset.id)));
+    grid.querySelectorAll('.note-card:not(.processing)').forEach(c => c.addEventListener('click', () => openNote(c.dataset.id)));
   }
 
   // ─── Open note detail ────────────────────────────────────
@@ -800,10 +862,9 @@ const App = (() => {
     if (!n) return;
     openNoteId = id;
     document.getElementById('noteImg').src = n.dataUrl;
-    document.getElementById('noteDetailTitle').textContent = n.label||'NOTE';
+    document.getElementById('noteDetailTitle').textContent = n.label||'PHOTO';
     document.getElementById('noteMeta').innerHTML = fmt(n.ts)+'<br>'+id;
     goTo('vNote');
-    document.getElementById('navNote').style.display='flex';
   }
 
   // ─── Camera ──────────────────────────────────────────────
@@ -814,7 +875,11 @@ const App = (() => {
     const video = document.getElementById('camVideo');
     const overlay = document.getElementById('camOverlay');
     const status = document.getElementById('detStatus');
-    status.textContent='○ SCANNING…'; status.className='det-status seek';
+
+    // Hide scanning UI as per "do after clicking" requirement
+    status.style.display = 'none';
+    document.querySelector('.cam-hint').style.display = 'none';
+    document.querySelector('.scanline').style.display = 'none';
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -832,16 +897,7 @@ const App = (() => {
         if (!video.videoWidth) return;
         overlay.width = video.clientWidth || video.offsetWidth;
         overlay.height = video.clientHeight || video.offsetHeight;
-        const found = IP.detectLive(video, overlay);
-        boardSeen = found;
-        if (found) {
-          status.textContent='▣ BOARD DETECTED';
-          status.className='det-status found';
-        } else {
-          status.textContent='○ SCANNING…';
-          status.className='det-status seek';
-        }
-      }, 700);
+      }, 1000);
     } catch(e) {
       console.error(e);
       toast('Camera access denied — check browser permissions');
@@ -863,7 +919,8 @@ const App = (() => {
     const c = document.createElement('canvas');
     c.width=video.videoWidth; c.height=video.videoHeight;
     c.getContext('2d').drawImage(video,0,0);
-    pendingDataUrl = c.toDataURL('image/jpeg', 0.95);
+    originalDataUrl = c.toDataURL('image/jpeg', 0.95);
+    pendingDataUrl = originalDataUrl;
     stopCamera();
     processFrame();
   }
@@ -879,31 +936,39 @@ const App = (() => {
     goTo('vProcessing');
     ['detect','warp','enhance','final'].forEach(s => setStep(s,''));
 
+    const startTs = Date.now();
+
     // Show thumbnail on processing canvas
     const pc = document.getElementById('procCanvas');
     const pctx = pc.getContext('2d');
     const ti = new Image();
-    ti.onload = () => { pc.width=ti.naturalWidth; pc.height=ti.naturalHeight; pctx.drawImage(ti,0,0); };
+    ti.onload = () => {
+      const maxW = 600;
+      const scale = Math.min(1, maxW / ti.naturalWidth);
+      pc.width = ti.naturalWidth * scale;
+      pc.height = ti.naturalHeight * scale;
+      pctx.drawImage(ti, 0, 0, pc.width, pc.height);
+    };
     ti.src = pendingDataUrl;
 
-    await sleep(150);
+    await sleep(500);
 
     try {
-      const result = await IP.process(pendingDataUrl, (step, state) => {
+      const result = await IP.process(pendingDataUrl, async (step, state) => {
         setStep(step, state);
-        if (step==='warp' && state==='done') {
-          // Brief visual pause so user sees progress
-        }
+        if (state === 'done') await sleep(800); // Artificial delay for "advanced" feel
       });
 
-      await sleep(250);
+      // Ensure at least 5 seconds total processing time
+      const elapsed = Date.now() - startTs;
+      if (elapsed < 5000) await sleep(5000 - elapsed);
 
       document.getElementById('prevImg').src = result.dataUrl;
       document.getElementById('noteLabelInput').value = '';
       pendingDataUrl = result.dataUrl;
       goTo('vPreview');
 
-      if (!result.detected) toast('Board not detected — showing full image');
+      if (!result.detected) toast('Robust detection fallback applied');
     } catch(e) {
       console.error(e);
       toast('Processing error — saving original');
@@ -926,10 +991,9 @@ const App = (() => {
   // ─── Delete note ─────────────────────────────────────────
   function deleteNote() {
     if (!openNoteId) return;
-    if (!confirm('Delete this note?')) return;
+    if (!confirm('Delete this photo?')) return;
     Store.del(openNoteId);
     openNoteId = null;
-    document.getElementById('navNote').style.display='none';
     renderGallery();
     goTo('vGallery');
     toast('Deleted');
@@ -947,6 +1011,92 @@ const App = (() => {
 
   const sleep = ms => new Promise(r=>setTimeout(r,ms));
 
+  // ─── Manual Crop ─────────────────────────────────────────
+  function startManualCrop() {
+    goTo('vManualCrop');
+    const cvs = document.getElementById('cropCanvas');
+    const ctx = cvs.getContext('2d');
+    cropImg.onload = () => {
+      const maxW = window.innerWidth;
+      const maxH = window.innerHeight - 150;
+      const scale = Math.min(maxW / cropImg.naturalWidth, maxH / cropImg.naturalHeight);
+      cvs.width = cropImg.naturalWidth * scale;
+      cvs.height = cropImg.naturalHeight * scale;
+
+      // Initial points: 10% margin
+      const w = cvs.width, h = cvs.height;
+      cropPoints = [
+        {x: w*0.1, y: h*0.1}, {x: w*0.9, y: h*0.1},
+        {x: w*0.9, y: h*0.9}, {x: w*0.1, y: h*0.9}
+      ];
+      drawCrop();
+    };
+    cropImg.src = originalDataUrl;
+
+    cvs.onpointerdown = e => {
+      const rect = cvs.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      activePoint = cropPoints.findIndex(p => Math.hypot(p.x-x, p.y-y) < 30);
+      if (activePoint !== -1) cvs.setPointerCapture(e.pointerId);
+    };
+    cvs.onpointermove = e => {
+      if (activePoint === -1) return;
+      const rect = cvs.getBoundingClientRect();
+      cropPoints[activePoint].x = Math.max(0, Math.min(cvs.width, e.clientX - rect.left));
+      cropPoints[activePoint].y = Math.max(0, Math.min(cvs.height, e.clientY - rect.top));
+      drawCrop();
+    };
+    cvs.onpointerup = e => {
+      activePoint = -1;
+    };
+  }
+
+  function drawCrop() {
+    const cvs = document.getElementById('cropCanvas');
+    const ctx = cvs.getContext('2d');
+    ctx.drawImage(cropImg, 0, 0, cvs.width, cvs.height);
+
+    ctx.strokeStyle = '#00e5cc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cropPoints[0].x, cropPoints[0].y);
+    cropPoints.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(0, 229, 204, 0.3)';
+    ctx.fill();
+
+    cropPoints.forEach((p, i) => {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = '#00e5cc';
+      ctx.stroke();
+    });
+  }
+
+  async function applyManualCrop() {
+    const cvs = document.getElementById('cropCanvas');
+    const scale = cropImg.naturalWidth / cvs.width;
+    const pts = cropPoints.map(p => [p.x * scale, p.y * scale]);
+
+    // Create temporary canvas with original image
+    const tempC = document.createElement('canvas');
+    tempC.width = cropImg.naturalWidth;
+    tempC.height = cropImg.naturalHeight;
+    tempC.getContext('2d').drawImage(cropImg, 0, 0);
+
+    const resultC = IP.warp(tempC, pts);
+    IP.enhance(resultC);
+
+    pendingDataUrl = resultC.toDataURL('image/jpeg', 0.90);
+    document.getElementById('prevImg').src = pendingDataUrl;
+    goTo('vPreview');
+    toast('Manual crop applied');
+  }
+
   // ─── Init ────────────────────────────────────────────────
   function init() {
     document.querySelectorAll('.view').forEach(v => views[v.id]=v);
@@ -962,23 +1112,180 @@ const App = (() => {
 
     // Preview
     document.getElementById('btnSave').addEventListener('click', saveNote);
-    document.getElementById('btnRetake').addEventListener('click', () => { pendingDataUrl=null; startCamera(); });
-    document.getElementById('btnDiscard').addEventListener('click', () => { pendingDataUrl=null; renderGallery(); goTo('vGallery'); });
+    document.getElementById('btnRetake').addEventListener('click', () => { pendingDataUrl=null; originalDataUrl=null; startCamera(); });
+    document.getElementById('btnDiscard').addEventListener('click', () => { pendingDataUrl=null; originalDataUrl=null; renderGallery(); goTo('vGallery'); });
+    document.getElementById('btnManualCrop').addEventListener('click', startManualCrop);
+
+    // Manual Crop
+    document.getElementById('btnCancelCrop').addEventListener('click', () => goTo('vPreview'));
+    document.getElementById('btnApplyCrop').addEventListener('click', applyManualCrop);
 
     // Note detail
     document.getElementById('btnBackGal').addEventListener('click', () => goTo('vGallery'));
     document.getElementById('btnDelete').addEventListener('click', deleteNote);
     document.getElementById('btnDownload').addEventListener('click', downloadNote);
 
-    // Nav buttons with data-view
-    document.querySelectorAll('.bnav-btn[data-view]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const v = btn.dataset.view;
-        if (v==='vNote' && !openNoteId) return;
-        stopCamera();
-        goTo(v);
-        if (v==='vGallery') renderGallery();
-      });
+    // Nav buttons
+    let regenRunning = false;
+    document.getElementById('navRegen').addEventListener('click', async () => {
+      if (regenRunning) return;
+      const notes = Store.all();
+      if (notes.length === 0) {
+        toast('No photos to regenerate');
+        return;
+      }
+
+      if (!confirm(`Regenerate all ${notes.length} photos using Gemini AI? This will modernize and digitize them.`)) return;
+
+      regenRunning = true;
+      document.getElementById('navRegen').style.opacity = '0.5';
+      const apiURL = `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent?key=${CONFIG.GEMINI_API_KEY}`;
+
+      toast('Starting AI Regeneration...');
+
+      try {
+        for (let i = 0; i < notes.length; i++) {
+        const note = notes[i];
+        renderGallery(note.id); // Show loading spinner on current card
+
+        try {
+          // Resize image to max 1024px before sending to AI to ensure stability and speed
+          const sourceImg = new Image();
+          sourceImg.src = note.dataUrl;
+          await new Promise(r => sourceImg.onload = r);
+
+          const maxDim = 1024;
+          let w = sourceImg.naturalWidth, h = sourceImg.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w *= scale; h *= scale;
+          }
+          const resizeCvs = document.createElement('canvas');
+          resizeCvs.width = w; resizeCvs.height = h;
+          resizeCvs.getContext('2d').drawImage(sourceImg, 0, 0, w, h);
+          const base64Data = resizeCvs.toDataURL('image/jpeg', 0.8).split(',')[1];
+
+          const payload = {
+            contents: [{
+              parts: [
+                { text: "You are a professional document digitizer. REGENERATE this handwritten note or diagram. Your goal is to CREATE A CLEAN, PROFESSIONAL, SCANNED VERSION. 1. Use a WHITE background. 2. Use SOLID BLACK for text and primary lines. 3. Enhance diagrams to look like they were drawn in CAD or professional software. 4. Output ONLY high-quality SVG code. 5. MUST include xmlns='http://www.w3.org/2000/svg', width='1200', height='1600' and a proper viewBox. 6. NO markdown, NO explanations, just the <svg> tag." },
+                { inline_data: { mime_type: "image/jpeg", data: base64Data } }
+              ]
+            }],
+            generationConfig: { temperature: 0.1, topP: 0.95 }
+          };
+
+          const resp = await fetch(apiURL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!resp.ok) {
+             const err = await resp.json();
+             console.error("Gemini API Error:", err);
+             throw new Error(err.error?.message || `API error ${resp.status}`);
+          }
+
+          const result = await resp.json();
+          console.log(`AI Result for photo ${i+1}:`, result);
+
+          if (!result.candidates || !result.candidates[0]) {
+             console.error("Gemini No Candidates:", result);
+             throw new Error('AI failed to generate a result');
+          }
+
+          let svgRaw = result.candidates[0].content.parts[0].text;
+          console.log("Raw AI Text:", svgRaw);
+
+          const svgMatch = svgRaw.match(/<svg[\s\S]*<\/svg>/);
+          if (!svgMatch) {
+             console.error("No SVG found in response:", svgRaw);
+             throw new Error('Invalid AI response format (No SVG tag)');
+          }
+          let svgText = svgMatch[0];
+
+          // Convert SVG to DataURL
+          const svgBlob = new Blob([svgText], {type: 'image/svg+xml;charset=utf-8'});
+          const url = URL.createObjectURL(svgBlob);
+
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = () => {
+              if (img.naturalWidth === 0) reject(new Error('SVG rendering failed'));
+              else resolve();
+            };
+            img.onerror = () => reject(new Error('Failed to load SVG image'));
+            img.src = url;
+          });
+
+          const canvas = document.createElement('canvas');
+          canvas.width = 1200;
+          canvas.height = 1600;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = 'white';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const newDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+          Store.update(note.id, newDataUrl);
+          URL.revokeObjectURL(url);
+          console.log(`Photo ${i+1} updated successfully.`);
+
+        } catch (err) {
+          console.error(`Error processing photo ${i+1}:`, err);
+          toast(`Error on photo ${i+1}: ${err.message}`);
+        } finally {
+          renderGallery(); // Clear spinner and refresh UI card-by-card
+        }
+        }
+      } catch (outerErr) {
+        console.error("AI Regeneration failed unexpectedly:", outerErr);
+        toast("Regeneration process interrupted.");
+      } finally {
+        regenRunning = false;
+        document.getElementById('navRegen').style.opacity = '1';
+        renderGallery();
+        toast('Regeneration cycle finished ✨');
+      }
+    });
+
+    document.getElementById('navSavePdf').addEventListener('click', async () => {
+      const notes = Store.all();
+      if (notes.length === 0) {
+        toast('No photos to save');
+        return;
+      }
+
+      toast('Generating PDF...');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      for (let i = 0; i < notes.length; i++) {
+        if (i > 0) doc.addPage();
+
+        const img = new Image();
+        img.src = notes[i].dataUrl;
+        await new Promise(r => img.onload = r);
+
+        const pw = doc.internal.pageSize.getWidth();
+        const ph = doc.internal.pageSize.getHeight();
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+
+        const ratio = Math.min(pw / iw, ph / ih);
+        const nw = iw * ratio;
+        const nh = ih * ratio;
+        const x = (pw - nw) / 2;
+        const y = (ph - nh) / 2;
+
+        doc.addImage(notes[i].dataUrl, 'JPEG', x, y, nw, nh);
+      }
+
+      doc.save(`ruffnote_session_${Date.now()}.pdf`);
+      Store.clear();
+      renderGallery();
+      toast('PDF Saved & Session Cleared');
     });
 
     // Keyboard shortcut for desktop testing
