@@ -97,7 +97,8 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 
 /* ── PROCESSING ─────────────────────────────────── */
 #vProcessing{align-items:center;justify-content:center;gap:24px;background:var(--bg);padding:20px}
-.proc-frame{width:min(75vw,300px);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);box-shadow:0 0 30px var(--accent-glow)}
+.proc-box{background:var(--surface); padding: 30px; border-radius: var(--r); border: 1px solid var(--border); box-shadow: 0 0 50px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center;}
+.proc-frame{width:min(60vw,240px);border-radius:var(--r);overflow:hidden;border:1px solid var(--border);box-shadow:0 0 30px var(--accent-glow)}
 #procCanvas{width:100%;display:block;background:#000}
 .proc-steps{width:min(75vw,300px);display:flex;flex-direction:column;gap:2px}
 .proc-step{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:10px;letter-spacing:1.5px;color:var(--muted);transition:color .3s}
@@ -193,17 +194,19 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
 
 <!-- ══════════ PROCESSING ══════════ -->
 <div id="vProcessing" class="view">
-  <div class="hdr-title" style="margin-bottom: 20px; color: var(--accent);">Advanced Processing...</div>
-  <div class="proc-frame">
-    <canvas id="procCanvas"></canvas>
+  <div class="proc-box">
+    <div class="hdr-title" style="color: var(--accent); font-size: 22px;">Advanced Processing...</div>
+    <div class="proc-frame">
+      <canvas id="procCanvas"></canvas>
+    </div>
+    <div class="proc-steps">
+      <div class="proc-step" id="sDetect"><div class="step-dot"></div>ANALYZING SCENE</div>
+      <div class="proc-step" id="sWarp"><div class="step-dot"></div>OPTIMIZING PERSPECTIVE</div>
+      <div class="proc-step" id="sEnhance"><div class="step-dot"></div>REFINING DETAILS</div>
+      <div class="proc-step" id="sFinal"><div class="step-dot"></div>GENERATING BEST RESULT</div>
+    </div>
+    <div style="font-size: 10px; color: var(--muted); letter-spacing: 1px;">ROBUST ALGORITHM ACTIVE</div>
   </div>
-  <div class="proc-steps">
-    <div class="proc-step" id="sDetect"><div class="step-dot"></div>ANALYZING SCENE</div>
-    <div class="proc-step" id="sWarp"><div class="step-dot"></div>OPTIMIZING PERSPECTIVE</div>
-    <div class="proc-step" id="sEnhance"><div class="step-dot"></div>REFINING DETAILS</div>
-    <div class="proc-step" id="sFinal"><div class="step-dot"></div>GENERATING BEST RESULT</div>
-  </div>
-  <div style="margin-top: 20px; font-size: 10px; color: var(--muted); letter-spacing: 1px;">ROBUST ALGORITHM ACTIVE</div>
 </div>
 
 <!-- ══════════ PREVIEW ══════════ -->
@@ -226,7 +229,7 @@ body{font-family:var(--font);color:var(--text);display:flex;flex-direction:colum
     </button>
     <div class="prev-btns">
       <button class="btn btn-s" id="btnDiscard">DISCARD</button>
-      <button class="btn btn-p" id="btnSave">SAVE PHOTO</button>
+      <button class="btn btn-p" id="btnSave">ADD TO SESSION</button>
     </div>
   </div>
 </div>
@@ -872,7 +875,11 @@ const App = (() => {
     const video = document.getElementById('camVideo');
     const overlay = document.getElementById('camOverlay');
     const status = document.getElementById('detStatus');
-    status.textContent='○ SCANNING…'; status.className='det-status seek';
+
+    // Hide scanning UI as per "do after clicking" requirement
+    status.style.display = 'none';
+    document.querySelector('.cam-hint').style.display = 'none';
+    document.querySelector('.scanline').style.display = 'none';
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -890,16 +897,7 @@ const App = (() => {
         if (!video.videoWidth) return;
         overlay.width = video.clientWidth || video.offsetWidth;
         overlay.height = video.clientHeight || video.offsetHeight;
-        const found = IP.detectLive(video, overlay);
-        boardSeen = found;
-        if (found) {
-          status.textContent='▣ BOARD DETECTED';
-          status.className='det-status found';
-        } else {
-          status.textContent='○ SCANNING…';
-          status.className='det-status seek';
-        }
-      }, 700);
+      }, 1000);
     } catch(e) {
       console.error(e);
       toast('Camera access denied — check browser permissions');
@@ -1128,7 +1126,9 @@ const App = (() => {
     document.getElementById('btnDownload').addEventListener('click', downloadNote);
 
     // Nav buttons
+    let regenRunning = false;
     document.getElementById('navRegen').addEventListener('click', async () => {
+      if (regenRunning) return;
       const notes = Store.all();
       if (notes.length === 0) {
         toast('No photos to regenerate');
@@ -1137,38 +1137,73 @@ const App = (() => {
 
       if (!confirm(`Regenerate all ${notes.length} photos using Gemini AI? This will modernize and digitize them.`)) return;
 
-      const URL = `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent?key=${CONFIG.GEMINI_API_KEY}`;
+      regenRunning = true;
+      document.getElementById('navRegen').style.opacity = '0.5';
+      const apiURL = `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.GEMINI_MODEL}:generateContent?key=${CONFIG.GEMINI_API_KEY}`;
 
       toast('Starting AI Regeneration...');
 
-      for (let i = 0; i < notes.length; i++) {
+      try {
+        for (let i = 0; i < notes.length; i++) {
         const note = notes[i];
         renderGallery(note.id); // Show loading spinner on current card
 
         try {
-          const base64Data = note.dataUrl.split(',')[1];
+          // Resize image to max 1024px before sending to AI to ensure stability and speed
+          const sourceImg = new Image();
+          sourceImg.src = note.dataUrl;
+          await new Promise(r => sourceImg.onload = r);
+
+          const maxDim = 1024;
+          let w = sourceImg.naturalWidth, h = sourceImg.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w *= scale; h *= scale;
+          }
+          const resizeCvs = document.createElement('canvas');
+          resizeCvs.width = w; resizeCvs.height = h;
+          resizeCvs.getContext('2d').drawImage(sourceImg, 0, 0, w, h);
+          const base64Data = resizeCvs.toDataURL('image/jpeg', 0.8).split(',')[1];
+
           const payload = {
             contents: [{
               parts: [
-                { text: "You are a professional document digitizer. Recreate this handwritten note/diagram from an LCD pad as a clean, high-contrast, professional digital 'scanned' version. Output ONLY a full-page, high-quality SVG string that perfectly replicates the text, diagrams, and layout. Use a white background and sharp black (or original color) strokes. No conversational text, only the <svg>...</svg> code." },
+                { text: "You are a professional document digitizer. REGENERATE this handwritten note or diagram. Your goal is to CREATE A CLEAN, PROFESSIONAL, SCANNED VERSION. 1. Use a WHITE background. 2. Use SOLID BLACK for text and primary lines. 3. Enhance diagrams to look like they were drawn in CAD or professional software. 4. Output ONLY high-quality SVG code. 5. MUST include xmlns='http://www.w3.org/2000/svg', width='1200', height='1600' and a proper viewBox. 6. NO markdown, NO explanations, just the <svg> tag." },
                 { inline_data: { mime_type: "image/jpeg", data: base64Data } }
               ]
             }],
             generationConfig: { temperature: 0.1, topP: 0.95 }
           };
 
-          const resp = await fetch(URL, {
+          const resp = await fetch(apiURL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
 
-          const result = await resp.json();
-          let svgText = result.candidates[0].content.parts[0].text;
+          if (!resp.ok) {
+             const err = await resp.json();
+             console.error("Gemini API Error:", err);
+             throw new Error(err.error?.message || `API error ${resp.status}`);
+          }
 
-          // Clean up response if it has markdown code blocks
-          svgText = svgText.replace(/```svg/g, '').replace(/```/g, '').trim();
-          if (!svgText.includes('<svg')) throw new Error('Invalid AI response');
+          const result = await resp.json();
+          console.log(`AI Result for photo ${i+1}:`, result);
+
+          if (!result.candidates || !result.candidates[0]) {
+             console.error("Gemini No Candidates:", result);
+             throw new Error('AI failed to generate a result');
+          }
+
+          let svgRaw = result.candidates[0].content.parts[0].text;
+          console.log("Raw AI Text:", svgRaw);
+
+          const svgMatch = svgRaw.match(/<svg[\s\S]*<\/svg>/);
+          if (!svgMatch) {
+             console.error("No SVG found in response:", svgRaw);
+             throw new Error('Invalid AI response format (No SVG tag)');
+          }
+          let svgText = svgMatch[0];
 
           // Convert SVG to DataURL
           const svgBlob = new Blob([svgText], {type: 'image/svg+xml;charset=utf-8'});
@@ -1176,31 +1211,43 @@ const App = (() => {
 
           const img = new Image();
           await new Promise((resolve, reject) => {
-            img.onload = resolve;
-            img.onerror = reject;
+            img.onload = () => {
+              if (img.naturalWidth === 0) reject(new Error('SVG rendering failed'));
+              else resolve();
+            };
+            img.onerror = () => reject(new Error('Failed to load SVG image'));
             img.src = url;
           });
 
           const canvas = document.createElement('canvas');
-          canvas.width = img.naturalWidth || 1200;
-          canvas.height = img.naturalHeight || 1600;
+          canvas.width = 1200;
+          canvas.height = 1600;
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = 'white';
-          ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-          const newDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          const newDataUrl = canvas.toDataURL('image/jpeg', 0.92);
           Store.update(note.id, newDataUrl);
           URL.revokeObjectURL(url);
+          console.log(`Photo ${i+1} updated successfully.`);
 
         } catch (err) {
-          console.error(err);
-          toast(`Failed to regenerate photo ${i+1}`);
+          console.error(`Error processing photo ${i+1}:`, err);
+          toast(`Error on photo ${i+1}: ${err.message}`);
+        } finally {
+          renderGallery(); // Clear spinner and refresh UI card-by-card
         }
+        }
+      } catch (outerErr) {
+        console.error("AI Regeneration failed unexpectedly:", outerErr);
+        toast("Regeneration process interrupted.");
+      } finally {
+        regenRunning = false;
+        document.getElementById('navRegen').style.opacity = '1';
+        renderGallery();
+        toast('Regeneration cycle finished ✨');
       }
-
-      renderGallery();
-      toast('All photos digitized! ✨');
     });
 
     document.getElementById('navSavePdf').addEventListener('click', async () => {
@@ -1248,7 +1295,7 @@ const App = (() => {
     });
   }
 
-  return { init, renderGallery };
+  return { init };
 })();
 
 document.addEventListener('DOMContentLoaded', App.init);
